@@ -1,0 +1,2128 @@
+html_content = r'''<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ECO PIXEL WORLD 555</title>
+    <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+    <style>
+        @font-face {
+            font-family: 'DungGeunMo';
+            src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/DungGeunMo.woff') format('woff');
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            image-rendering: pixelated;
+        }
+
+        body {
+            font-family: 'DungGeunMo', 'Courier New', monospace;
+            overflow: hidden;
+            background: #1a1c2c;
+            color: #1a1c2c;
+            touch-action: none;
+        }
+
+        /* 16-bit Pixel Panel System */
+        .px-panel {
+            background: #f4f4f4;
+            border: 4px solid #1a1c2c;
+            box-shadow:
+                0 6px 0 #1a1c2c,
+                inset -4px -4px 0 #cbd5e1,
+                inset 4px 4px 0 #ffffff;
+        }
+
+        .px-panel-warm {
+            background: #fef3c7;
+            border: 4px solid #1a1c2c;
+            box-shadow:
+                0 6px 0 #1a1c2c,
+                inset -4px -4px 0 #fcd34d,
+                inset 4px 4px 0 #fffbeb;
+        }
+
+        .px-btn {
+            font-family: 'DungGeunMo', monospace;
+            border: 3px solid #1a1c2c;
+            box-shadow:
+                0 4px 0 #1a1c2c,
+                inset -3px -3px 0 rgba(0, 0, 0, 0.2),
+                inset 3px 3px 0 rgba(255, 255, 255, 0.35);
+            cursor: pointer;
+            transition: transform 0.05s, box-shadow 0.05s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .px-btn:active, .px-btn.pressed {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #1a1c2c, inset 2px 2px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        .px-input {
+            font-family: 'DungGeunMo', monospace;
+            border: 3px solid #1a1c2c;
+            background: #ffffff;
+            box-shadow: inset 3px 3px 0 #cbd5e1;
+            outline: none;
+        }
+        .px-input:focus {
+            background: #fef9c3;
+        }
+
+        /* Lobby */
+        #screen-lobby {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background:
+                linear-gradient(180deg, #3b5dc9 0%, #41a6f6 55%, #73eff7 100%);
+            overflow-y: auto;
+        }
+
+        .lobby-card {
+            width: 100%;
+            max-width: 440px;
+            padding: 24px 22px;
+            text-align: center;
+            position: relative;
+        }
+
+        .title-logo {
+            font-size: 34px;
+            line-height: 1.15;
+            color: #1a1c2c;
+            text-shadow: 3px 3px 0 #ffcd75, -2px -2px 0 #ffffff;
+            letter-spacing: 1px;
+            margin: 6px 0 4px;
+        }
+
+        .badge-pill {
+            display: inline-block;
+            background: #38b764;
+            color: #ffffff;
+            border: 2px solid #1a1c2c;
+            padding: 3px 10px;
+            font-size: 12px;
+            box-shadow: 2px 2px 0 #1a1c2c;
+        }
+
+        .avatar-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+            margin: 8px 0 14px;
+        }
+
+        .avatar-btn {
+            background: #ffffff;
+            border: 3px solid #566c86;
+            padding: 4px 2px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 3px 0 #1a1c2c;
+        }
+        .avatar-btn.selected {
+            background: #a7f070;
+            border-color: #1a1c2c;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 0 #1a1c2c;
+        }
+        .avatar-btn span {
+            font-size: 10px;
+            margin-top: 2px;
+            color: #1a1c2c;
+        }
+
+        .field-row {
+            text-align: left;
+            margin-bottom: 12px;
+        }
+        .field-row label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 4px;
+            color: #1a1c2c;
+        }
+
+        /* Main Canvas */
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* HUD */
+        #hud-top {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 30;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            pointer-events: none;
+            flex-wrap: wrap;
+        }
+        #hud-top > * { pointer-events: auto; }
+
+        .hud-box {
+            background: rgba(244, 244, 244, 0.94);
+            border: 3px solid #1a1c2c;
+            box-shadow: 0 4px 0 #1a1c2c;
+            padding: 7px 11px;
+            font-size: 12px;
+        }
+
+        .meter-track {
+            width: 150px;
+            height: 14px;
+            background: #1a1c2c;
+            padding: 2px;
+            margin-top: 4px;
+        }
+        .meter-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38b764, #a7f070);
+            transition: width 0.3s;
+        }
+
+        #hud-bottom {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 30;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .greet-bar {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            pointer-events: auto;
+        }
+
+        .controls-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0 4px;
+        }
+        .controls-group {
+            display: flex;
+            gap: 8px;
+            align-items: flex-end;
+            pointer-events: auto;
+        }
+
+        .dpad-btn {
+            width: 58px;
+            height: 58px;
+            font-size: 22px;
+            background: rgba(244, 244, 244, 0.92);
+            color: #1a1c2c;
+        }
+        .jump-btn {
+            width: 66px;
+            height: 66px;
+            font-size: 14px;
+            background: #38b764;
+            color: #ffffff;
+        }
+        .act-btn {
+            height: 54px;
+            padding: 0 14px;
+            font-size: 14px;
+            background: #ffcd75;
+            color: #1a1c2c;
+            animation: bounceBtn 0.8s infinite alternate;
+        }
+        @keyframes bounceBtn {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            top: 76px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            background: #1a1c2c;
+            color: #ffcd75;
+            border: 3px solid #ffffff;
+            box-shadow: 0 4px 0 #000000;
+            padding: 8px 16px;
+            font-size: 13px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        #toast.show { opacity: 1; }
+
+        /* Mini-Game Modal */
+        #modal-minigame {
+            position: fixed;
+            inset: 0;
+            z-index: 70;
+            background: rgba(26, 28, 44, 0.82);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+        .mg-container {
+            width: 100%;
+            max-width: 540px;
+            padding: 16px;
+        }
+        #mg-canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 16 / 10;
+            background: #1a1c2c;
+            border: 4px solid #1a1c2c;
+            image-rendering: pixelated;
+        }
+        .mg-controls {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- 1. LOBBY SCREEN -->
+    <div id="screen-lobby">
+        <div class="px-panel-warm lobby-card">
+            <div class="badge-pill">★ 16-BIT MULTIPLAYER PIXEL WORLD ★</div>
+            <h1 class="title-logo">ECO PIXEL<br>WORLD 555</h1>
+            <p style="font-size:12px; color:#257179; margin-bottom:14px;">
+                공개 서버 555에서 친구들과 점프·인사하고<br>4가지 픽셀 미니게임으로 자원과 에너지를 체험하세요!
+            </p>
+
+            <div style="font-size:12px; color:#1a1c2c;">[ 픽셀 캐릭터 선택 ]</div>
+            <div id="avatar-grid" class="avatar-grid"></div>
+
+            <div class="field-row">
+                <label>▶ 닉네임</label>
+                <input id="input-nick" class="px-input" type="text" maxlength="8" placeholder="픽셀탐험가" style="width:100%; padding:9px; font-size:16px; text-align:center;">
+            </div>
+
+            <div class="field-row">
+                <label>▶ 서버 코드 <span style="color:#257179;">(555 = 공개 서버)</span></label>
+                <div style="display:flex; gap:8px;">
+                    <input id="input-code" class="px-input" type="text" inputmode="numeric" maxlength="5" value="555" style="flex:1; padding:9px; font-size:22px; text-align:center; letter-spacing:5px;">
+                    <button id="btn-code-555" type="button" class="px-btn" style="background:#a7f070; padding:0 12px; font-size:12px;">공개 555</button>
+                </div>
+            </div>
+
+            <div id="lobby-err" style="color:#b13e53; font-size:12px; min-height:16px; margin-bottom:8px;"></div>
+
+            <button id="btn-start" class="px-btn" style="width:100%; padding:13px; font-size:20px; background:#38b764; color:#ffffff;">
+                ▶ 서버 입장하기
+            </button>
+
+            <div style="margin-top:14px; background:#ffffff; border:2px solid #1a1c2c; padding:8px; font-size:11px; line-height:1.55; color:#333c57;">
+                PC: ←→ / AD 이동 · SPACE 2단 점프 · E 미니게임 · 1~4 인사<br>
+                모바일: 하단 픽셀 버튼으로 이동 · 점프 · 인사 · 미니게임
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. MAIN WORLD CANVAS -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 3. TOP HUD -->
+    <div id="hud-top" class="hidden">
+        <div class="hud-box">
+            <div style="display:flex; align-items:center; gap:6px;">
+                <span id="hud-room" style="background:#38b764; color:#fff; border:2px solid #1a1c2c; padding:1px 6px; font-size:11px;">공개 555</span>
+                <span id="hud-net" style="font-size:11px; color:#566c86;">연결중...</span>
+            </div>
+            <div style="margin-top:6px; display:flex; gap:10px; font-size:12px;">
+                <span>⚡<b id="hud-score" style="color:#ef7d57;">0</b></span>
+                <span>♥<b id="hud-greet" style="color:#b13e53;">0</b></span>
+                <span>👥<b id="hud-online" style="color:#257179;">1</b>명</span>
+            </div>
+        </div>
+
+        <div class="hud-box" style="min-width:170px;">
+            <div style="display:flex; justify-content:space-between; font-size:11px;">
+                <span>★ 에너지 배지</span>
+                <span id="hud-badge-txt">0 / 4</span>
+            </div>
+            <div class="meter-track">
+                <div id="hud-badge-bar" class="meter-fill"></div>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:6px;">
+            <button id="btn-bgm" class="px-btn" style="background:#ffcd75; padding:6px 10px; font-size:12px;">BGM:ON</button>
+            <button id="btn-exit" class="px-btn" style="background:#b13e53; color:#fff; padding:6px 10px; font-size:12px;">나가기</button>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast">알림</div>
+
+    <!-- 4. BOTTOM CONTROLS -->
+    <div id="hud-bottom" class="hidden">
+        <div class="greet-bar">
+            <button class="px-btn greet-btn" data-msg="안녕! 반가워! 👋" style="background:#fff; padding:5px 10px; font-size:12px;">👋 안녕!</button>
+            <button class="px-btn greet-btn" data-msg="같이 점프하자! 🦘" style="background:#fff; padding:5px 10px; font-size:12px;">🦘 점프!</button>
+            <button class="px-btn greet-btn" data-msg="미니게임 고고! 🎮" style="background:#fff; padding:5px 10px; font-size:12px;">🎮 미니게임!</button>
+            <button class="px-btn greet-btn" data-msg="청정에너지 최고! ⚡" style="background:#fff; padding:5px 10px; font-size:12px;">⚡ 에너지!</button>
+        </div>
+        <div class="controls-row">
+            <div class="controls-group">
+                <button id="btn-left" class="px-btn dpad-btn">◀</button>
+                <button id="btn-right" class="px-btn dpad-btn">▶</button>
+            </div>
+            <div class="controls-group">
+                <button id="btn-act" class="px-btn act-btn hidden">★ 미니게임 (E)</button>
+                <button id="btn-jump" class="px-btn jump-btn">JUMP▲</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. MINI-GAME MODAL -->
+    <div id="modal-minigame" class="hidden">
+        <div class="px-panel-warm mg-container">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <div>
+                    <span id="mg-tag" style="background:#38b764; color:#fff; border:2px solid #1a1c2c; padding:2px 7px; font-size:11px;">MINI GAME</span>
+                    <span id="mg-title" style="font-size:18px; margin-left:6px; color:#1a1c2c;">태양광 패널 트래커</span>
+                </div>
+                <button id="btn-mg-close" class="px-btn" style="background:#b13e53; color:#fff; padding:3px 9px; font-size:13px;">X</button>
+            </div>
+
+            <div id="mg-desc" style="font-size:12px; color:#333c57; margin-bottom:8px; background:#ffffff; border:2px solid #1a1c2c; padding:6px 8px;">
+                설명
+            </div>
+
+            <canvas id="mg-canvas" width="320" height="200"></canvas>
+
+            <div id="mg-controls" class="mg-controls"></div>
+
+            <div id="mg-tip" class="hidden" style="margin-top:10px; background:#a7f070; border:3px solid #1a1c2c; padding:8px 10px; font-size:12px; line-height:1.45; color:#1a1c2c;"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. 16x16 HIGH-DETAIL PIXEL SPRITE ENGINE (PICO-8 / Sweetie-16)
+        // ============================================================
+        const PALETTE_COMMON = {
+            'K': '#1a1c2c', // deep outline
+            'W': '#f4f4f4', // bright white
+            'S': '#94b0c2', // cool shadow
+            'R': '#b13e53', // red
+            'P': '#f7768e', // pink blush
+            'Y': '#ffcd75', // gold/yellow
+            'G': '#38b764', // green
+            'L': '#a7f070', // light green
+            'B': '#41a6f6', // sky blue
+            'C': '#73eff7', // cyan
+            'D': '#3b5dc9', // deep blue
+            'O': '#ef7d57', // orange
+            'M': '#a75a3a', // brown
+            'N': '#5d275d', // dark purple
+            'E': '#333c57', // slate dark
+            'T': '#ffe4c4'  // cream
+        };
+
+        // 16x16 Character Sprites with dark outlines & shading
+        const CHAR_SPRITES = {
+            fox: {
+                name: '여우',
+                pal: { ...PALETTE_COMMON, '1': '#ef7d57', '2': '#c4512d', '3': '#ffcd75' },
+                grid: [
+                    '....KK....KK....',
+                    '...K11K..K11K...',
+                    '...K1WK..KW1K...',
+                    '..K1111KK1111K..',
+                    '..K1111111111K..',
+                    '.K11K111111K11K.',
+                    '.K11K111111K11K.',
+                    '.K11W11KK11W11K.',
+                    '..KWWWWWWWWWKK..',
+                    '...KK11WW11KK...',
+                    '..K111WWWW111K..',
+                    '..K211WWWW112K..',
+                    '...K11111111K...',
+                    '...K22K..K22K...',
+                    '...K22K..K22K...',
+                    '...KKKK..KKKK...'
+                ]
+            },
+            rabbit: {
+                name: '토끼',
+                pal: { ...PALETTE_COMMON, '1': '#f4f4f4', '2': '#cbd5e1', '3': '#f7768e' },
+                grid: [
+                    '...KK......KK...',
+                    '..K13K....K31K..',
+                    '..K13K....K31K..',
+                    '..K13K....K31K..',
+                    '..K11KKKKKK11K..',
+                    '.K111111111111K.',
+                    '.K11K111111K11K.',
+                    '.K13111KK11131K.',
+                    '..K1111111111K..',
+                    '...KK113311KK...',
+                    '..K1111331111K..',
+                    '..K2111111112K..',
+                    '...K11111111K...',
+                    '...K22K..K22K...',
+                    '...K22K..K22K...',
+                    '...KKKK..KKKK...'
+                ]
+            },
+            cat: {
+                name: '고양이',
+                pal: { ...PALETTE_COMMON, '1': '#ffcd75', '2': '#ef7d57', '3': '#fffbeb' },
+                grid: [
+                    '..KK........KK..',
+                    '..K1K......K1K..',
+                    '..K1PKKKKKKP1K..',
+                    '..K1122112211K..',
+                    '.K111111111111K.',
+                    '.K11K111111K11K.',
+                    '.K11K11PP11K11K.',
+                    '.K11111KK11111K.',
+                    '..K1133333311K..',
+                    '...KK113311KK...',
+                    '..K1113333111K..',
+                    '..K2113333112K..',
+                    '...K11111111K...',
+                    '...K22K..K22K...',
+                    '...K22K..K22K...',
+                    '...KKKK..KKKK...'
+                ]
+            },
+            panda: {
+                name: '판다',
+                pal: { ...PALETTE_COMMON, '1': '#f4f4f4', '2': '#333c57', '3': '#94b0c2' },
+                grid: [
+                    '..KKK......KKK..',
+                    '.K222K....K222K.',
+                    '.K222KKKKKK222K.',
+                    '..K1111111111K..',
+                    '.K111111111111K.',
+                    '.K122K1111K221K.',
+                    '.K12221KK12221K.',
+                    '.K111111111111K.',
+                    '..K1111111111K..',
+                    '...KK222222KK...',
+                    '..K2221111222K..',
+                    '..K2221111222K..',
+                    '...K22111122K...',
+                    '...K22K..K22K...',
+                    '...K22K..K22K...',
+                    '...KKKK..KKKK...'
+                ]
+            },
+            sprout: {
+                name: '새싹',
+                pal: { ...PALETTE_COMMON, '1': '#a7f070', '2': '#38b764', '3': '#257179' },
+                grid: [
+                    '.....KK..KK.....',
+                    '....K11KK22K....',
+                    '....K12KK23K....',
+                    '......K22K......',
+                    '....KK1111KK....',
+                    '..KK11111111KK..',
+                    '.K111111111111K.',
+                    '.K11K111111K11K.',
+                    '.K1P111KK111P1K.',
+                    '.K211111111112K.',
+                    '.K221111111122K.',
+                    '..K2221111222K..',
+                    '...K32222223K...',
+                    '...K33K..K33K...',
+                    '...K33K..K33K...',
+                    '...KKKK..KKKK...'
+                ]
+            },
+            bot: {
+                name: '에코봇',
+                pal: { ...PALETTE_COMMON, '1': '#41a6f6', '2': '#3b5dc9', '3': '#73eff7' },
+                grid: [
+                    '.......KK.......',
+                    '......KYYK......',
+                    '.......KK.......',
+                    '..KKKKKKKKKKKK..',
+                    '.K111111111111K.',
+                    '.K1KKKKKKKKKK1K.',
+                    '.K1K33K33K33K1K.',
+                    '.K1KKKKKKKKKK1K.',
+                    '.K211111111112K.',
+                    '..KKKKKKKKKKKK..',
+                    '..K111KLLK111K..',
+                    '..K211KGGK112K..',
+                    '...K22222222K...',
+                    '...K22K..K22K...',
+                    '...K22K..K22K...',
+                    '...KKKK..KKKK...'
+                ]
+            }
+        };
+
+        // Pre-render character sprites to offscreen canvases for crisp high-FPS blitting
+        function drawSpriteGrid(ctx2d, grid, pal, x, y, px, flipX = false, step = 0, squashX = 1, squashY = 1) {
+            const rows = grid.length;
+            const cols = grid[0].length;
+            const w = cols * px;
+            const h = rows * px;
+
+            ctx2d.save();
+            ctx2d.translate(Math.floor(x + w / 2), Math.floor(y + h));
+            ctx2d.scale(flipX ? -squashX : squashX, squashY);
+            ctx2d.translate(-w / 2, -h);
+
+            for (let r = 0; r < rows; r++) {
+                const rowStr = grid[r];
+                for (let c = 0; c < cols; c++) {
+                    const ch = rowStr[c];
+                    if (ch === '.' || !pal[ch]) continue;
+                    let dy = 0;
+                    if (r >= 13 && step !== 0) {
+                        if ((c < 8 && step === 1) || (c >= 8 && step === -1)) dy = -px;
+                    }
+                    ctx2d.fillStyle = pal[ch];
+                    ctx2d.fillRect(c * px, r * px + dy, px, px);
+                }
+            }
+            ctx2d.restore();
+        }
+
+        // ============================================================
+        // 2. 8-BIT / 16-BIT AUDIO ENGINE (SFX + TOGGLEABLE BGM)
+        // ============================================================
+        let audioCtx = null;
+        let bgmEnabled = true;
+        let bgmTimer = null;
+        let bgmStep = 0;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, dur, type = 'square', vol = 0.06, slideTo = null) {
+            if (!audioCtx) return;
+            const t = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t);
+            if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+            gain.gain.setValueAtTime(vol, t);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + dur);
+        }
+
+        const SFX = {
+            jump: () => { ensureAudio(); playTone(280, 0.11, 'square', 0.06, 580); },
+            doubleJump: () => { ensureAudio(); playTone(420, 0.12, 'square', 0.06, 820); },
+            spring: () => { ensureAudio(); playTone(220, 0.22, 'square', 0.08, 920); },
+            orb: () => { ensureAudio(); playTone(880, 0.06, 'square', 0.06); setTimeout(() => playTone(1318, 0.1, 'square', 0.06), 50); },
+            greet: () => { ensureAudio(); playTone(523, 0.07, 'triangle', 0.09); setTimeout(() => playTone(659, 0.07, 'triangle', 0.09), 65); setTimeout(() => playTone(784, 0.12, 'triangle', 0.09), 130); },
+            hit: () => { ensureAudio(); playTone(180, 0.14, 'sawtooth', 0.07, 90); },
+            win: () => { ensureAudio(); [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => playTone(f, 0.11, 'square', 0.07), i * 70)); }
+        };
+
+        // Cheerful pentatonic chiptune BGM loop
+        const BGM_MELODY = [
+            523, 0, 659, 784, 659, 0, 587, 523,
+            440, 0, 523, 659, 587, 0, 0, 0,
+            523, 0, 659, 784, 1046, 0, 880, 784,
+            659, 784, 587, 523, 523, 0, 0, 0
+        ];
+        const BGM_BASS = [
+            130, 0, 196, 0, 164, 0, 196, 0,
+            110, 0, 164, 0, 146, 0, 196, 0,
+            130, 0, 196, 0, 174, 0, 220, 0,
+            196, 0, 146, 0, 130, 0, 196, 0
+        ];
+
+        function startBGM() {
+            stopBGM();
+            if (!bgmEnabled) return;
+            bgmTimer = setInterval(() => {
+                if (!bgmEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                const m = BGM_MELODY[bgmStep % BGM_MELODY.length];
+                const b = BGM_BASS[bgmStep % BGM_BASS.length];
+                if (m) playTone(m, 0.12, 'square', 0.022);
+                if (b) playTone(b, 0.15, 'triangle', 0.035);
+                bgmStep++;
+            }, 175);
+        }
+
+        function stopBGM() {
+            if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+        }
+
+        // ============================================================
+        // 3. WORLD STATIONS (NO NPCs, NO QUIZZES -> 4 MINI-GAMES!)
+        // ============================================================
+        const STATIONS = [
+            {
+                id: 'solar',
+                x: 420,
+                y: 410,
+                title: '태양광 트래커',
+                short: '태양광',
+                color: '#ffcd75',
+                desc: '좌우로 태양광 패널을 움직여 빛 입자(☀)를 모으고 먹구름(☁)을 피하세요! 목표: 100% 충전',
+                tip: '☀ 태양광 팁: 태양 위치에 맞춰 패널 각도를 조절하면 발전 효율이 크게 올라가고, 남은 전기는 배터리(ESS)에 저장해요!'
+            },
+            {
+                id: 'wind',
+                x: 980,
+                y: 290,
+                title: '풍력 터빈 부스트',
+                short: '풍력',
+                color: '#41a6f6',
+                desc: '바람 게이지가 초록색 구간에 왔을 때 [부스트] 또는 SPACE를 눌러 풍력 터빈을 최대로 돌리세요! 목표: 100 kW',
+                tip: '💨 풍력 팁: 바람의 운동 에너지가 날개를 돌려 전기를 만들어요. 바람이 일정한 언덕이나 바다가 최고의 발전 장소예요!'
+            },
+            {
+                id: 'hydro',
+                x: 1560,
+                y: 410,
+                title: '수력 댐 수문 조절',
+                short: '수력',
+                color: '#3b5dc9',
+                desc: '[수문 열기] 버튼(또는 SPACE)을 누르거나 떼며 수압을 초록색 발전 구간에 유지하세요! 목표: 100%',
+                tip: '💧 수력 팁: 높은 곳에 모은 물이 떨어지는 위치 에너지를 이용해요. 필요할 때 수문을 열어 빠르게 전기를 공급할 수 있어요!'
+            },
+            {
+                id: 'recycle',
+                x: 2140,
+                y: 330,
+                title: '자원순환 분류 공장',
+                short: '자원순환',
+                color: '#38b764',
+                desc: '컨베이어로 내려오는 자원을 알맞은 통(1:캔 / 2:플라스틱 / 3:종이)으로 빠르게 분류하세요! 목표: 10개 성공',
+                tip: '♻ 자원순환 팁: 알루미늄 캔 1개를 재활용하면 새 캔을 만들 때보다 에너지를 약 95%나 아낄 수 있어요!'
+            }
+        ];
+
+        const WORLD_W = 2560;
+        const GROUND_Y = 500;
+        const GRAVITY = 0.62;
+        const JUMP_V = -13.0;
+
+        const PLATFORMS = [
+            { x: 0, y: GROUND_Y, w: WORLD_W, h: 200, type: 'ground' },
+            { x: 280, y: 410, w: 280, h: 26, type: 'grass' },
+            { x: 640, y: 350, w: 160, h: 24, type: 'grass' },
+            { x: 840, y: 290, w: 280, h: 26, type: 'grass' },
+            { x: 1200, y: 360, w: 160, h: 24, type: 'stone' },
+            { x: 1420, y: 410, w: 280, h: 26, type: 'water' },
+            { x: 1780, y: 350, w: 150, h: 24, type: 'stone' },
+            { x: 1990, y: 330, w: 300, h: 26, type: 'grass' },
+            { x: 1180, y: 210, w: 180, h: 20, type: 'cloud' },
+            { x: 1740, y: 210, w: 180, h: 20, type: 'cloud' }
+        ];
+
+        const SPRINGS = [
+            { x: 730, y: GROUND_Y - 16, w: 40, h: 16, bounce: 0 },
+            { x: 1320, y: GROUND_Y - 16, w: 40, h: 16, bounce: 0 },
+            { x: 1880, y: GROUND_Y - 16, w: 40, h: 16, bounce: 0 }
+        ];
+
+        const TREES = [90, 210, 590, 810, 1140, 1370, 1740, 1940, 2360, 2460];
+        const FLOWERS = [140, 310, 490, 680, 910, 1060, 1260, 1480, 1650, 2040, 2220, 2410];
+        const CLOUDS = [
+            { x: 120, y: 72, s: 1.0, spd: 0.14 },
+            { x: 520, y: 54, s: 1.25, spd: 0.11 },
+            { x: 980, y: 88, s: 0.9, spd: 0.16 },
+            { x: 1460, y: 62, s: 1.15, spd: 0.12 },
+            { x: 1920, y: 82, s: 1.0, spd: 0.15 },
+            { x: 2340, y: 58, s: 1.2, spd: 0.1 }
+        ];
+
+        let orbs = [];
+        function spawnOrbs() {
+            const types = [
+                { col: '#ffcd75', hi: '#ffffff', pts: 15, label: '+15 ☀' },
+                { col: '#73eff7', hi: '#ffffff', pts: 15, label: '+15 💨' },
+                { col: '#41a6f6', hi: '#73eff7', pts: 15, label: '+15 💧' },
+                { col: '#a7f070', hi: '#ffffff', pts: 20, label: '+20 ♻' }
+            ];
+            const spots = [
+                [340, 366], [500, 366], [710, 306], [900, 246], [1060, 246],
+                [1260, 166], [1280, 316], [1480, 366], [1640, 366], [1820, 166],
+                [1850, 306], [2060, 286], [2220, 286], [220, 456], [850, 456], [1690, 456]
+            ];
+            orbs = spots.map((p, i) => ({
+                x: p[0], y: p[1], baseY: p[1],
+                ...types[i % types.length],
+                collected: false, respawnAt: 0, phase: i * 0.7
+            }));
+        }
+
+        // ============================================================
+        // 4. PLAYER & REAL-TIME MULTIPLAYER STATE (ZERO NPCs)
+        // ============================================================
+        const myId = 'p16_' + Math.random().toString(36).slice(2, 9);
+        let roomCode = '555';
+        let gameStarted = false;
+        let score = 0;
+        let greetCount = 0;
+        let clearedGames = new Set();
+        let nearStation = null;
+        let tick = 0;
+        let cameraX = 0;
+        let windAngle = 0;
+        let shakeTimer = 0;
+
+        const player = {
+            name: '픽셀탐험가',
+            spriteKey: 'fox',
+            x: 140,
+            y: 436,
+            vx: 0,
+            vy: 0,
+            w: 48,
+            h: 48,
+            facing: 1,
+            onGround: false,
+            coyote: 0,
+            jumpsLeft: 2,
+            squashX: 1,
+            squashY: 1,
+            bubble: '',
+            bubbleUntil: 0
+        };
+
+        const keys = { left: false, right: false };
+        let particles = [];
+        let floatTexts = [];
+        const remotePlayers = new Map();
+        let mqttClient = null;
+        let bc = null;
+        let lastNetSend = 0;
+
+        function connectNet(code) {
+            disconnectNet();
+            const topic = `eco-pixel-world-16bit-v3/room/${code}`;
+
+            if ('BroadcastChannel' in window) {
+                bc = new BroadcastChannel(topic);
+                bc.onmessage = (e) => onRemoteData(e.data);
+            }
+
+            const netEl = document.getElementById('hud-net');
+            netEl.textContent = '접속중...';
+            netEl.style.color = '#566c86';
+
+            if (typeof mqtt !== 'undefined') {
+                try {
+                    mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                        clientId: 'eco16_' + myId + '_' + Math.floor(Math.random() * 999),
+                        clean: true,
+                        connectTimeout: 5000,
+                        reconnectPeriod: 6000
+                    });
+                    mqttClient.on('connect', () => {
+                        mqttClient.subscribe(topic);
+                        netEl.textContent = '● ONLINE';
+                        netEl.style.color = '#38b764';
+                        sendNetState(true);
+                    });
+                    mqttClient.on('message', (t, buf) => {
+                        try { onRemoteData(JSON.parse(buf.toString())); } catch (e) {}
+                    });
+                    mqttClient.on('error', () => {
+                        netEl.textContent = '● LOCAL';
+                        netEl.style.color = '#ef7d57';
+                    });
+                } catch (e) {
+                    netEl.textContent = '● LOCAL';
+                }
+            }
+        }
+
+        function disconnectNet() {
+            if (mqttClient) { try { mqttClient.end(true); } catch (e) {} mqttClient = null; }
+            if (bc) { try { bc.close(); } catch (e) {} bc = null; }
+            remotePlayers.clear();
+        }
+
+        function onRemoteData(d) {
+            if (!d || d.id === myId) return;
+            const prev = remotePlayers.get(d.id);
+            const sp = CHAR_SPRITES[d.spriteKey] ? d.spriteKey : 'fox';
+            remotePlayers.set(d.id, {
+                id: d.id,
+                name: String(d.name || '플레이어').slice(0, 8),
+                spriteKey: sp,
+                x: prev ? prev.x : d.x,
+                y: prev ? prev.y : d.y,
+                tx: d.x,
+                ty: d.y,
+                facing: d.facing || 1,
+                badges: d.badges || 0,
+                bubble: d.bubble || '',
+                bubbleUntil: d.bubble ? Date.now() + 2800 : (prev ? prev.bubbleUntil : 0),
+                lastSeen: Date.now()
+            });
+            updateHUD();
+        }
+
+        function sendNetState(force = false) {
+            const now = Date.now();
+            if (!force && now - lastNetSend < 85) return;
+            lastNetSend = now;
+
+            const payload = {
+                id: myId,
+                name: player.name,
+                spriteKey: player.spriteKey,
+                x: Math.round(player.x),
+                y: Math.round(player.y),
+                facing: player.facing,
+                badges: clearedGames.size,
+                bubble: now < player.bubbleUntil ? player.bubble : ''
+            };
+            if (bc) bc.postMessage(payload);
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(`eco-pixel-world-16bit-v3/room/${roomCode}`, JSON.stringify(payload));
+            }
+        }
+
+        // ============================================================
+        // 5. EFFECTS, GREETING & HUD
+        // ============================================================
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.remove('show'), 2500);
+        }
+
+        function spawnParticles(x, y, colors, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const sp = Math.random() * 3.8 + 1.2;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(a) * sp,
+                    vy: Math.sin(a) * sp - 1.5,
+                    sz: Math.random() < 0.5 ? 4 : 6,
+                    col: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1
+                });
+            }
+        }
+
+        function spawnFloatText(x, y, text, col = '#ffcd75') {
+            floatTexts.push({ x, y, text, col, life: 1 });
+        }
+
+        function doGreet(msg) {
+            player.bubble = msg;
+            player.bubbleUntil = Date.now() + 2800;
+            player.squashX = 1.18;
+            player.squashY = 0.85;
+            SFX.greet();
+            sendNetState(true);
+
+            let nearFriend = false;
+            remotePlayers.forEach(rp => {
+                if (Math.hypot(rp.x - player.x, rp.y - player.y) < 260) nearFriend = true;
+            });
+
+            if (nearFriend) {
+                greetCount++;
+                score += 20;
+                spawnParticles(player.x + 24, player.y + 8, ['#f7768e', '#ffcd75', '#73eff7'], 12);
+                spawnFloatText(player.x + 24, player.y - 16, '♥ 인사 보너스 +20', '#f7768e');
+                updateHUD();
+            } else {
+                spawnParticles(player.x + 24, player.y + 8, ['#ffffff', '#a7f070'], 6);
+            }
+        }
+
+        function doJump() {
+            if (!gameStarted || activeMG) return;
+            if (player.onGround || player.coyote > 0) {
+                player.vy = JUMP_V;
+                player.onGround = false;
+                player.coyote = 0;
+                player.jumpsLeft = 1;
+                player.squashX = 0.82;
+                player.squashY = 1.22;
+                SFX.jump();
+                spawnParticles(player.x + 24, player.y + 46, ['#f4f4f4', '#a7f070'], 6);
+            } else if (player.jumpsLeft > 0) {
+                player.vy = JUMP_V * 0.92;
+                player.jumpsLeft = 0;
+                player.squashX = 0.8;
+                player.squashY = 1.24;
+                SFX.doubleJump();
+                spawnParticles(player.x + 24, player.y + 42, ['#73eff7', '#ffffff'], 8);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = score.toLocaleString();
+            document.getElementById('hud-greet').textContent = greetCount;
+            document.getElementById('hud-online').textContent = 1 + remotePlayers.size;
+            const c = clearedGames.size;
+            document.getElementById('hud-badge-txt').textContent = `${c} / ${STATIONS.length}`;
+            document.getElementById('hud-badge-bar').style.width = `${(c / STATIONS.length) * 100}%`;
+        }
+
+        // ============================================================
+        // 6. MAIN WORLD CANVAS RENDERER (16-BIT SCENIC PIXEL ART)
+        // ============================================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            ctx.imageSmoothingEnabled = false;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function updateWorld() {
+            if (!gameStarted || activeMG) return;
+            tick++;
+            windAngle += 0.04 + clearedGames.size * 0.015;
+            if (shakeTimer > 0) shakeTimer--;
+
+            // Smooth squash & stretch recovery
+            player.squashX += (1 - player.squashX) * 0.2;
+            player.squashY += (1 - player.squashY) * 0.2;
+
+            // Movement
+            const spd = 5.5;
+            if (keys.left) { player.vx = -spd; player.facing = -1; }
+            else if (keys.right) { player.vx = spd; player.facing = 1; }
+            else { player.vx *= 0.74; if (Math.abs(player.vx) < 0.2) player.vx = 0; }
+
+            const wasOnGround = player.onGround;
+            player.vy += GRAVITY;
+            player.x += player.vx;
+            player.y += player.vy;
+
+            if (player.x < 12) player.x = 12;
+            if (player.x > WORLD_W - player.w - 12) player.x = WORLD_W - player.w - 12;
+
+            // Platform collision
+            player.onGround = false;
+            for (const p of PLATFORMS) {
+                const prevBot = player.y + player.h - player.vy;
+                const currBot = player.y + player.h;
+                if (
+                    player.vy >= 0 &&
+                    player.x + player.w - 10 > p.x &&
+                    player.x + 10 < p.x + p.w &&
+                    prevBot <= p.y + 14 &&
+                    currBot >= p.y
+                ) {
+                    if (!wasOnGround && player.vy > 4) {
+                        player.squashX = 1.24;
+                        player.squashY = 0.78;
+                        spawnParticles(player.x + 24, p.y, ['#f4f4f4', '#cbd5e1'], 5);
+                    }
+                    player.y = p.y - player.h;
+                    player.vy = 0;
+                    player.onGround = true;
+                    player.coyote = 6;
+                    player.jumpsLeft = 2;
+                }
+            }
+            if (!player.onGround && player.coyote > 0) player.coyote--;
+
+            // Springs
+            for (const sp of SPRINGS) {
+                if (sp.bounce > 0) sp.bounce--;
+                if (
+                    player.vy >= 0 &&
+                    player.x + player.w - 8 > sp.x &&
+                    player.x + 8 < sp.x + sp.w &&
+                    player.y + player.h >= sp.y &&
+                    player.y + player.h <= sp.y + 24
+                ) {
+                    player.vy = -19.5;
+                    player.onGround = false;
+                    player.jumpsLeft = 1;
+                    player.squashX = 0.72;
+                    player.squashY = 1.32;
+                    sp.bounce = 14;
+                    shakeTimer = 6;
+                    SFX.spring();
+                    spawnParticles(sp.x + 20, sp.y, ['#ffcd75', '#73eff7', '#ffffff'], 12);
+                    spawnFloatText(sp.x + 20, sp.y - 12, 'SUPER JUMP!', '#ffcd75');
+                }
+            }
+
+            // Orbs
+            const now = Date.now();
+            for (const o of orbs) {
+                if (o.collected) {
+                    if (now > o.respawnAt) o.collected = false;
+                    continue;
+                }
+                o.y = o.baseY + Math.round(Math.sin(now * 0.0045 + o.phase) * 5);
+                if (Math.hypot((player.x + 24) - o.x, (player.y + 24) - o.y) < 34) {
+                    o.collected = true;
+                    o.respawnAt = now + 9000;
+                    score += o.pts;
+                    SFX.orb();
+                    spawnParticles(o.x, o.y, [o.col, '#ffffff'], 9);
+                    spawnFloatText(o.x, o.y - 10, o.label, o.col);
+                    updateHUD();
+                }
+            }
+
+            // Station proximity
+            nearStation = null;
+            for (const st of STATIONS) {
+                if (Math.hypot((player.x + 24) - st.x, (player.y + 24) - (st.y - 40)) < 96) {
+                    nearStation = st;
+                    break;
+                }
+            }
+            const actBtn = document.getElementById('btn-act');
+            if (nearStation) {
+                actBtn.classList.remove('hidden');
+                actBtn.textContent = `🎮 ${nearStation.short} 미니게임 (E)`;
+            } else {
+                actBtn.classList.add('hidden');
+            }
+
+            // Clouds drift
+            for (const c of CLOUDS) {
+                c.x += c.spd;
+                if (c.x > WORLD_W + 120) c.x = -120;
+            }
+
+            // Remote players interpolation & cleanup
+            remotePlayers.forEach((rp, id) => {
+                if (now - rp.lastSeen > 8000) {
+                    remotePlayers.delete(id);
+                    updateHUD();
+                } else {
+                    rp.x += (rp.tx - rp.x) * 0.25;
+                    rp.y += (rp.ty - rp.y) * 0.25;
+                }
+            });
+
+            // Particles & floating texts
+            particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= 0.032; });
+            particles = particles.filter(p => p.life > 0);
+            floatTexts.forEach(ft => { ft.y -= 1.0; ft.life -= 0.022; });
+            floatTexts = floatTexts.filter(ft => ft.life > 0);
+
+            // Smooth camera
+            const targetCam = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width * 0.44 + player.facing * 45));
+            cameraX += (targetCam - cameraX) * 0.12;
+
+            sendNetState(false);
+        }
+
+        function drawPixelTree(tx, groundY) {
+            const sx = Math.floor(tx - cameraX);
+            if (sx < -60 || sx > canvas.width + 60) return;
+            // Trunk
+            ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 10, groundY - 40, 20, 40);
+            ctx.fillStyle = '#a75a3a'; ctx.fillRect(sx - 7, groundY - 38, 14, 38);
+            ctx.fillStyle = '#5d275d'; ctx.fillRect(sx + 1, groundY - 38, 6, 38);
+            // Layered pixel pine/canopy
+            const layers = [
+                { y: -42, w: 54, h: 20, c1: '#257179', c2: '#38b764' },
+                { y: -60, w: 42, h: 20, c1: '#38b764', c2: '#a7f070' },
+                { y: -76, w: 26, h: 18, c1: '#38b764', c2: '#a7f070' }
+            ];
+            for (const l of layers) {
+                ctx.fillStyle = '#1a1c2c';
+                ctx.fillRect(sx - l.w / 2 - 3, groundY + l.y - 3, l.w + 6, l.h + 6);
+                ctx.fillStyle = l.c1;
+                ctx.fillRect(sx - l.w / 2, groundY + l.y, l.w, l.h);
+                ctx.fillStyle = l.c2;
+                ctx.fillRect(sx - l.w / 2, groundY + l.y, l.w - 8, 6);
+            }
+        }
+
+        function drawStationBuilding(st) {
+            const sx = Math.floor(st.x - cameraX);
+            if (sx < -140 || sx > canvas.width + 140) return;
+            const by = st.y;
+            const done = clearedGames.has(st.id);
+
+            // Base platform pedestal
+            ctx.fillStyle = '#1a1c2c';
+            ctx.fillRect(sx - 56, by - 88, 112, 88);
+            ctx.fillStyle = done ? '#d9f99d' : '#f4f4f4';
+            ctx.fillRect(sx - 52, by - 84, 104, 80);
+
+            // Colored roof & awning
+            ctx.fillStyle = done ? '#38b764' : st.color;
+            ctx.fillRect(sx - 52, by - 84, 104, 16);
+            ctx.fillStyle = '#1a1c2c';
+            ctx.fillRect(sx - 52, by - 68, 104, 3);
+
+            // Unique detailed pixel art per station
+            if (st.id === 'solar') {
+                // Tilted solar panel array
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 34, by - 58, 68, 30);
+                ctx.fillStyle = '#3b5dc9'; ctx.fillRect(sx - 31, by - 55, 62, 24);
+                ctx.fillStyle = '#41a6f6';
+                for (let px = -27; px <= 21; px += 12) {
+                    ctx.fillRect(sx + px, by - 52, 8, 8);
+                    ctx.fillRect(sx + px, by - 42, 8, 8);
+                }
+                // Gleaming pixel sun
+                const gl = Math.floor(Math.sin(tick * 0.1) * 2);
+                ctx.fillStyle = '#ffcd75'; ctx.fillRect(sx + 24, by - 78 + gl, 12, 12);
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + 27, by - 75 + gl, 6, 6);
+            } else if (st.id === 'wind') {
+                // Pixel wind turbine tower on top
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 5, by - 140, 10, 60);
+                ctx.fillStyle = '#f4f4f4'; ctx.fillRect(sx - 3, by - 138, 6, 58);
+                for (let i = 0; i < 3; i++) {
+                    const ang = windAngle + (i * Math.PI * 2) / 3;
+                    for (let d = 6; d <= 34; d += 5) {
+                        const bx = Math.floor(sx + Math.cos(ang) * d);
+                        const by2 = Math.floor(by - 138 + Math.sin(ang) * d);
+                        ctx.fillStyle = '#1a1c2c'; ctx.fillRect(bx - 4, by2 - 4, 8, 8);
+                        ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - 2, by2 - 2, 4, 4);
+                    }
+                }
+                ctx.fillStyle = '#41a6f6'; ctx.fillRect(sx - 5, by - 143, 10, 10);
+                // Control window inside building
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 28, by - 56, 56, 26);
+                ctx.fillStyle = '#73eff7'; ctx.fillRect(sx - 25, by - 53, 50, 20);
+                ctx.fillStyle = '#38b764'; ctx.fillRect(sx - 20, by - 45, 16 + Math.floor(Math.sin(tick * 0.12) * 8), 6);
+            } else if (st.id === 'hydro') {
+                // Mini pixel dam with animated waterfall
+                ctx.fillStyle = '#566c86'; ctx.fillRect(sx - 36, by - 58, 72, 32);
+                ctx.fillStyle = '#3b5dc9'; ctx.fillRect(sx - 18, by - 56, 36, 30);
+                const wf = (tick * 2) % 12;
+                ctx.fillStyle = '#73eff7';
+                for (let wy = 0; wy < 28; wy += 12) {
+                    ctx.fillRect(sx - 14, by - 56 + ((wy + wf) % 26), 10, 5);
+                    ctx.fillRect(sx + 4, by - 56 + ((wy + wf + 6) % 26), 10, 5);
+                }
+            } else if (st.id === 'recycle') {
+                // Pixel conveyor & 3 color bins
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 38, by - 54, 76, 28);
+                ctx.fillStyle = '#333c57'; ctx.fillRect(sx - 35, by - 51, 70, 22);
+                ctx.fillStyle = '#ef7d57'; ctx.fillRect(sx - 30, by - 46, 16, 14);
+                ctx.fillStyle = '#41a6f6'; ctx.fillRect(sx - 8, by - 46, 16, 14);
+                ctx.fillStyle = '#ffcd75'; ctx.fillRect(sx + 14, by - 46, 16, 14);
+            }
+
+            // Title plate
+            ctx.font = '12px "DungGeunMo", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#1a1c2c';
+            ctx.fillText(st.title, sx, by - 12);
+
+            // Clear badge or prompt
+            if (done) {
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx + 24, by - 94, 34, 18);
+                ctx.fillStyle = '#38b764'; ctx.fillRect(sx + 26, by - 92, 30, 14);
+                ctx.fillStyle = '#ffffff'; ctx.font = '10px "DungGeunMo", monospace';
+                ctx.fillText('CLEAR', sx + 41, by - 82);
+            }
+            if (nearStation && nearStation.id === st.id) {
+                const bob = Math.floor(Math.sin(tick * 0.16) * 3);
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 54, by - 116 + bob, 108, 20);
+                ctx.fillStyle = '#ffcd75'; ctx.fillRect(sx - 51, by - 113 + bob, 102, 14);
+                ctx.fillStyle = '#1a1c2c'; ctx.font = '11px "DungGeunMo", monospace';
+                ctx.fillText('▼ 미니게임 (E)', sx, by - 102 + bob);
+            }
+        }
+
+        function drawPlatformTile(p) {
+            const sx = Math.floor(p.x - cameraX);
+            if (sx + p.w < -40 || sx > canvas.width + 40) return;
+
+            if (p.type === 'ground') {
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx, p.y, p.w, 3);
+                ctx.fillStyle = '#a7f070'; ctx.fillRect(sx, p.y + 3, p.w, 6);
+                ctx.fillStyle = '#38b764'; ctx.fillRect(sx, p.y + 9, p.w, 10);
+                // Overhanging grass pixel tufts
+                ctx.fillStyle = '#257179';
+                for (let x = 0; x < p.w; x += 24) {
+                    ctx.fillRect(sx + x + 4, p.y + 19, 10, 5);
+                }
+                // Textured dirt
+                ctx.fillStyle = '#a75a3a'; ctx.fillRect(sx, p.y + 24, p.w, p.h + 300);
+                ctx.fillStyle = '#7c3f26';
+                for (let x = 0; x < p.w; x += 40) {
+                    ctx.fillRect(sx + x + 6, p.y + 34, 12, 8);
+                    ctx.fillRect(sx + x + 22, p.y + 52, 14, 8);
+                    ctx.fillRect(sx + x + 10, p.y + 76, 10, 8);
+                }
+                return;
+            }
+
+            const top = p.type === 'water' ? '#73eff7' : p.type === 'stone' ? '#cbd5e1' : p.type === 'cloud' ? '#ffffff' : '#a7f070';
+            const mid = p.type === 'water' ? '#41a6f6' : p.type === 'stone' ? '#94b0c2' : p.type === 'cloud' ? '#e2e8f0' : '#38b764';
+            const bot = p.type === 'water' ? '#3b5dc9' : p.type === 'stone' ? '#566c86' : p.type === 'cloud' ? '#cbd5e1' : '#a75a3a';
+
+            ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 3, p.y - 3, p.w + 6, p.h + 6);
+            ctx.fillStyle = bot; ctx.fillRect(sx, p.y, p.w, p.h);
+            ctx.fillStyle = mid; ctx.fillRect(sx, p.y, p.w, 10);
+            ctx.fillStyle = top; ctx.fillRect(sx, p.y, p.w, 4);
+
+            // Pixel tile joints
+            ctx.fillStyle = 'rgba(26,28,44,0.22)';
+            for (let x = 28; x < p.w; x += 28) {
+                ctx.fillRect(sx + x, p.y + 10, 2, p.h - 10);
+            }
+        }
+
+        function drawCharacterEntity(x, y, spriteKey, name, facing, moving, sxScale, syScale, bubble, bubbleUntil, isMe, badgesCount) {
+            const sx = Math.floor(x - cameraX);
+            const sy = Math.floor(y);
+            const sp = CHAR_SPRITES[spriteKey] || CHAR_SPRITES.fox;
+
+            // Ground shadow
+            ctx.fillStyle = 'rgba(26,28,44,0.25)';
+            ctx.fillRect(sx + 8, sy + 44, 32, 5);
+
+            const step = moving ? (Math.floor(tick / 7) % 2 === 0 ? 1 : -1) : 0;
+            const idleBob = !moving ? Math.floor(Math.sin(tick * 0.1) * 1) : 0;
+            drawSpriteGrid(ctx, sp.grid, sp.pal, sx, sy + idleBob, 3, facing < 0, step, sxScale, syScale);
+
+            // Name tag
+            const displayTag = badgesCount >= 4 ? `★${name}` : name;
+            ctx.font = '12px "DungGeunMo", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const tw = Math.max(48, Math.ceil(ctx.measureText(displayTag).width) + 12);
+            const tx = Math.floor(sx + 24 - tw / 2);
+            const ty = sy + 52;
+
+            ctx.fillStyle = '#1a1c2c'; ctx.fillRect(tx - 2, ty - 2, tw + 4, 18);
+            ctx.fillStyle = isMe ? '#38b764' : '#333c57'; ctx.fillRect(tx, ty, tw, 14);
+            ctx.fillStyle = badgesCount >= 4 ? '#ffcd75' : '#ffffff';
+            ctx.fillText(displayTag, sx + 24, ty + 8);
+
+            // Speech bubble
+            if (bubble && Date.now() < bubbleUntil) {
+                ctx.font = '12px "DungGeunMo", monospace';
+                const bw = Math.ceil(ctx.measureText(bubble).width) + 16;
+                const bx = Math.floor(sx + 24 - bw / 2);
+                const by = sy - 30;
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(bx - 3, by - 3, bw + 6, 26);
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(bx, by, bw, 20);
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx + 21, by + 20, 6, 5);
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + 22, by + 19, 4, 4);
+                ctx.fillStyle = '#1a1c2c';
+                ctx.fillText(bubble, sx + 24, by + 10);
+            }
+        }
+
+        function renderWorld() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const offsetY = Math.max(0, h - (GROUND_Y + 125));
+            const shakeX = shakeTimer > 0 ? (Math.random() - 0.5) * 6 : 0;
+            const shakeY = shakeTimer > 0 ? (Math.random() - 0.5) * 6 : 0;
+            ctx.imageSmoothingEnabled = false;
+
+            // Layered 16-bit Sky
+            ctx.fillStyle = '#3b5dc9'; ctx.fillRect(0, 0, w, h);
+            ctx.fillStyle = '#41a6f6'; ctx.fillRect(0, Math.floor(h * 0.25), w, h);
+            ctx.fillStyle = '#73eff7'; ctx.fillRect(0, Math.floor(h * 0.65), w, h);
+
+            ctx.save();
+            ctx.translate(Math.floor(shakeX), Math.floor(offsetY + shakeY));
+
+            // Pixel Sun with rays
+            const sunX = w - 100;
+            const sunY = Math.floor(58 - offsetY * 0.4);
+            ctx.fillStyle = '#ef7d57'; ctx.fillRect(sunX - 24, sunY - 24, 48, 48);
+            ctx.fillStyle = '#ffcd75'; ctx.fillRect(sunX - 20, sunY - 20, 40, 40);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(sunX - 12, sunY - 12, 12, 12);
+
+            // Drifting Pixel Clouds
+            for (const c of CLOUDS) {
+                const cx = Math.floor(c.x - cameraX * 0.28);
+                const s = Math.floor(8 * c.s);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(cx + s, c.y, s * 4, s * 2);
+                ctx.fillRect(cx, c.y + s, s * 6, s * 2);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(cx, c.y + s * 2 + 2, s * 6, s - 2);
+            }
+
+            // Far Parallax Pixel Mountains
+            for (let i = 0; i < 6; i++) {
+                const mx = Math.floor(i * 480 + 180 - cameraX * 0.18);
+                for (let r = 0; r < 14; r++) {
+                    const rw = (r + 1) * 26;
+                    ctx.fillStyle = r < 3 ? '#f4f4f4' : '#566c86';
+                    ctx.fillRect(mx - rw / 2, GROUND_Y - 196 + r * 14, rw, 14);
+                }
+            }
+
+            // Mid Parallax Green Hills
+            for (let i = 0; i < 8; i++) {
+                const hx = Math.floor(i * 360 + 90 - cameraX * 0.38);
+                for (let r = 0; r < 8; r++) {
+                    const rw = (r + 3) * 34;
+                    ctx.fillStyle = r < 2 ? '#38b764' : '#257179';
+                    ctx.fillRect(hx - rw / 2, GROUND_Y - 96 + r * 12, rw, 12);
+                }
+            }
+
+            // Decorative Pixel Trees & Flowers
+            for (const tx of TREES) drawPixelTree(tx, GROUND_Y);
+
+            // Platforms
+            for (const p of PLATFORMS) drawPlatformTile(p);
+
+            // Swaying Pixel Flowers on ground
+            const sway = Math.floor(Math.sin(tick * 0.08) * 2);
+            for (let i = 0; i < FLOWERS.length; i++) {
+                const fx = Math.floor(FLOWERS[i] - cameraX);
+                if (fx < -20 || fx > w + 20) continue;
+                ctx.fillStyle = '#257179'; ctx.fillRect(fx, GROUND_Y - 8, 3, 8);
+                ctx.fillStyle = i % 2 === 0 ? '#ffcd75' : '#f7768e';
+                ctx.fillRect(fx - 3 + sway, GROUND_Y - 13, 9, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(fx + sway, GROUND_Y - 11, 3, 3);
+            }
+
+            // Springs
+            for (const sp of SPRINGS) {
+                const sx = Math.floor(sp.x - cameraX);
+                const lift = sp.bounce > 0 ? 6 : 0;
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 2, sp.y - 2 - lift, sp.w + 4, sp.h + 4 + lift);
+                ctx.fillStyle = '#b13e53'; ctx.fillRect(sx, sp.y - lift, sp.w, 6);
+                ctx.fillStyle = '#ffcd75'; ctx.fillRect(sx + 6, sp.y + 6 - lift, sp.w - 12, 10 + lift);
+            }
+
+            // 4 Energy Mini-Game Buildings
+            for (const st of STATIONS) drawStationBuilding(st);
+
+            // Pixel Energy Orbs
+            for (const o of orbs) {
+                if (o.collected) continue;
+                const sx = Math.floor(o.x - cameraX);
+                if (sx < -30 || sx > w + 30) continue;
+                ctx.fillStyle = '#1a1c2c'; ctx.fillRect(sx - 9, o.y - 9, 18, 18);
+                ctx.fillStyle = o.col; ctx.fillRect(sx - 7, o.y - 7, 14, 14);
+                ctx.fillStyle = o.hi; ctx.fillRect(sx - 4, o.y - 4, 5, 5);
+            }
+
+            // Real Remote Players (NO NPCs!)
+            remotePlayers.forEach(rp => {
+                const moving = Math.abs(rp.tx - rp.x) > 0.6;
+                drawCharacterEntity(rp.x, rp.y, rp.spriteKey, rp.name, rp.facing, moving, 1, 1, rp.bubble, rp.bubbleUntil, false, rp.badges);
+            });
+
+            // My Character
+            if (gameStarted) {
+                const moving = Math.abs(player.vx) > 0.4 && player.onGround;
+                drawCharacterEntity(player.x, player.y, player.spriteKey, player.name, player.facing, moving, player.squashX, player.squashY, player.bubble, player.bubbleUntil, true, clearedGames.size);
+            }
+
+            // Square Pixel Particles
+            for (const p of particles) {
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.col;
+                ctx.fillRect(Math.floor(p.x - cameraX), Math.floor(p.y), p.sz, p.sz);
+            }
+            ctx.globalAlpha = 1;
+
+            // Floating Texts
+            for (const ft of floatTexts) {
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = '14px "DungGeunMo", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#1a1c2c'; ctx.fillText(ft.text, Math.floor(ft.x - cameraX) + 2, Math.floor(ft.y) + 2);
+                ctx.fillStyle = ft.col; ctx.fillText(ft.text, Math.floor(ft.x - cameraX), Math.floor(ft.y));
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+        }
+
+        // ============================================================
+        // 7. FOUR PLAYABLE PIXEL MINI-GAMES
+        // ============================================================
+        const mgCanvas = document.getElementById('mg-canvas');
+        const mgCtx = mgCanvas.getContext('2d');
+        mgCtx.imageSmoothingEnabled = false;
+
+        let activeMG = null; // { station, state, rafId, cleanup }
+
+        function openMiniGame(station) {
+            if (!station) return;
+            keys.left = false;
+            keys.right = false;
+
+            document.getElementById('mg-title').textContent = station.title;
+            document.getElementById('mg-desc').textContent = station.desc;
+            const tipEl = document.getElementById('mg-tip');
+            tipEl.classList.add('hidden');
+            tipEl.textContent = station.tip;
+
+            const ctrlEl = document.getElementById('mg-controls');
+            ctrlEl.innerHTML = '';
+
+            document.getElementById('modal-minigame').classList.remove('hidden');
+
+            if (station.id === 'solar') startSolarMG(station, ctrlEl);
+            else if (station.id === 'wind') startWindMG(station, ctrlEl);
+            else if (station.id === 'hydro') startHydroMG(station, ctrlEl);
+            else if (station.id === 'recycle') startRecycleMG(station, ctrlEl);
+        }
+
+        function closeMiniGame() {
+            if (activeMG) {
+                cancelAnimationFrame(activeMG.rafId);
+                if (activeMG.cleanup) activeMG.cleanup();
+                activeMG = null;
+            }
+            document.getElementById('modal-minigame').classList.add('hidden');
+        }
+
+        function onMiniGameClear(station) {
+            SFX.win();
+            const tipEl = document.getElementById('mg-tip');
+            tipEl.classList.remove('hidden');
+            const isNew = !clearedGames.has(station.id);
+            clearedGames.add(station.id);
+            score += isNew ? 150 : 50;
+            updateHUD();
+            sendNetState(true);
+            showToast(isNew ? `★ [${station.title}] 클리어! 배지 획득 (+150)` : `★ [${station.title}] 다시 클리어! (+50)`);
+        }
+
+        // --- MINI-GAME 1: SOLAR PANEL TRACKER ---
+        function startSolarMG(station, ctrlEl) {
+            const st = {
+                px: 132, pw: 56, vx: 0,
+                charge: 0, done: false,
+                items: [], spawnTick: 0,
+                left: false, right: false
+            };
+
+            const btnL = document.createElement('button');
+            btnL.className = 'px-btn'; btnL.style.cssText = 'background:#f4f4f4; width:90px; height:44px; font-size:18px;'; btnL.textContent = '◀ 이동';
+            const btnR = document.createElement('button');
+            btnR.className = 'px-btn'; btnR.style.cssText = 'background:#f4f4f4; width:90px; height:44px; font-size:18px;'; btnR.textContent = '이동 ▶';
+            ctrlEl.append(btnL, btnR);
+
+            const bind = (el, k) => {
+                const s = (e) => { e.preventDefault(); st[k] = true; };
+                const u = (e) => { e.preventDefault(); st[k] = false; };
+                el.addEventListener('touchstart', s, { passive: false }); el.addEventListener('touchend', u);
+                el.addEventListener('mousedown', s); el.addEventListener('mouseup', u); el.addEventListener('mouseleave', u);
+            };
+            bind(btnL, 'left'); bind(btnR, 'right');
+
+            const onKD = (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a') st.left = true;
+                if (e.key === 'ArrowRight' || e.key === 'd') st.right = true;
+            };
+            const onKU = (e) => {
+                if (e.key === 'ArrowLeft' || e.key === 'a') st.left = false;
+                if (e.key === 'ArrowRight' || e.key === 'd') st.right = false;
+            };
+            window.addEventListener('keydown', onKD);
+            window.addEventListener('keyup', onKU);
+
+            function loop() {
+                if (!st.done) {
+                    if (st.left) st.px -= 4.2;
+                    if (st.right) st.px += 4.2;
+                    st.px = Math.max(8, Math.min(320 - st.pw - 8, st.px));
+
+                    st.spawnTick++;
+                    if (st.spawnTick % 24 === 0) {
+                        const isCloud = Math.random() < 0.28;
+                        st.items.push({
+                            x: 16 + Math.random() * 288,
+                            y: -12,
+                            vy: isCloud ? 2.1 : 2.5 + Math.random() * 1.1,
+                            cloud: isCloud
+                        });
+                    }
+
+                    for (let i = st.items.length - 1; i >= 0; i--) {
+                        const it = st.items[i];
+                        it.y += it.vy;
+                        if (it.y > 164 && it.y < 186 && it.x > st.px - 6 && it.x < st.px + st.pw + 6) {
+                            st.items.splice(i, 1);
+                            if (it.cloud) {
+                                st.charge = Math.max(0, st.charge - 12);
+                                SFX.hit();
+                            } else {
+                                st.charge = Math.min(100, st.charge + 10);
+                                SFX.orb();
+                                if (st.charge >= 100) {
+                                    st.done = true;
+                                    onMiniGameClear(station);
+                                }
+                            }
+                        } else if (it.y > 210) {
+                            st.items.splice(i, 1);
+                        }
+                    }
+                }
+
+                // Render
+                mgCtx.fillStyle = '#41a6f6'; mgCtx.fillRect(0, 0, 320, 200);
+                mgCtx.fillStyle = '#73eff7'; mgCtx.fillRect(0, 120, 320, 80);
+                mgCtx.fillStyle = '#38b764'; mgCtx.fillRect(0, 184, 320, 16);
+
+                // Items
+                for (const it of st.items) {
+                    if (it.cloud) {
+                        mgCtx.fillStyle = '#333c57'; mgCtx.fillRect(it.x - 12, it.y - 6, 24, 12);
+                        mgCtx.fillStyle = '#566c86'; mgCtx.fillRect(it.x - 8, it.y - 10, 16, 8);
+                    } else {
+                        mgCtx.fillStyle = '#ef7d57'; mgCtx.fillRect(it.x - 6, it.y - 6, 12, 12);
+                        mgCtx.fillStyle = '#ffcd75'; mgCtx.fillRect(it.x - 4, it.y - 4, 8, 8);
+                        mgCtx.fillStyle = '#ffffff'; mgCtx.fillRect(it.x - 2, it.y - 2, 4, 4);
+                    }
+                }
+
+                // Solar panel catcher
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(st.px - 2, 168, st.pw + 4, 16);
+                mgCtx.fillStyle = '#3b5dc9'; mgCtx.fillRect(st.px, 170, st.pw, 12);
+                mgCtx.fillStyle = '#73eff7';
+                for (let x = 4; x < st.pw - 4; x += 12) mgCtx.fillRect(st.px + x, 172, 8, 8);
+
+                // Charge bar
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(10, 10, 140, 16);
+                mgCtx.fillStyle = '#ffcd75'; mgCtx.fillRect(12, 12, Math.floor(1.36 * st.charge), 12);
+                mgCtx.fillStyle = '#ffffff'; mgCtx.font = '10px "DungGeunMo", monospace';
+                mgCtx.fillText(`ESS 충전: ${st.charge}%`, 158, 22);
+
+                if (st.done) {
+                    mgCtx.fillStyle = 'rgba(26,28,44,0.75)'; mgCtx.fillRect(40, 72, 240, 56);
+                    mgCtx.fillStyle = '#a7f070'; mgCtx.font = '18px "DungGeunMo", monospace';
+                    mgCtx.textAlign = 'center';
+                    mgCtx.fillText('★ 100% 충전 완료! ★', 160, 106);
+                    mgCtx.textAlign = 'left';
+                }
+
+                activeMG.rafId = requestAnimationFrame(loop);
+            }
+
+            activeMG = {
+                station,
+                rafId: requestAnimationFrame(loop),
+                cleanup: () => { window.removeEventListener('keydown', onKD); window.removeEventListener('keyup', onKU); }
+            };
+        }
+
+        // --- MINI-GAME 2: WIND TURBINE TIMING BOOST ---
+        function startWindMG(station, ctrlEl) {
+            const st = {
+                cursor: 0, dir: 1, spd: 3.4,
+                power: 0, bladeAng: 0, bladeVel: 0.04,
+                flash: 0, done: false
+            };
+
+            const btn = document.createElement('button');
+            btn.className = 'px-btn';
+            btn.style.cssText = 'background:#41a6f6; color:#fff; padding:10px 26px; font-size:16px;';
+            btn.textContent = '💨 바람 부스트! (SPACE)';
+            ctrlEl.append(btn);
+
+            function trigger() {
+                if (st.done) return;
+                // Green zone is 110..210 on a 0..300 bar
+                if (st.cursor >= 110 && st.cursor <= 210) {
+                    st.power = Math.min(100, st.power + 20);
+                    st.bladeVel = Math.min(0.42, st.bladeVel + 0.09);
+                    st.spd = Math.min(6.2, st.spd + 0.45);
+                    st.flash = 10;
+                    SFX.orb();
+                    if (st.power >= 100) {
+                        st.done = true;
+                        onMiniGameClear(station);
+                    }
+                } else {
+                    st.power = Math.max(0, st.power - 8);
+                    SFX.hit();
+                }
+            }
+
+            btn.addEventListener('click', trigger);
+            const onKD = (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); trigger(); } };
+            window.addEventListener('keydown', onKD);
+
+            function loop() {
+                st.bladeAng += st.bladeVel;
+                if (!st.done) {
+                    st.bladeVel = Math.max(0.04, st.bladeVel * 0.992);
+                    st.cursor += st.dir * st.spd;
+                    if (st.cursor >= 280) { st.cursor = 280; st.dir = -1; }
+                    if (st.cursor <= 0) { st.cursor = 0; st.dir = 1; }
+                }
+                if (st.flash > 0) st.flash--;
+
+                // Render sky & hills
+                mgCtx.fillStyle = st.flash > 0 ? '#73eff7' : '#41a6f6'; mgCtx.fillRect(0, 0, 320, 200);
+                mgCtx.fillStyle = '#38b764'; mgCtx.fillRect(0, 136, 320, 64);
+
+                // Big Pixel Wind Turbine
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(154, 70, 12, 74);
+                mgCtx.fillStyle = '#f4f4f4'; mgCtx.fillRect(156, 72, 8, 72);
+                for (let i = 0; i < 3; i++) {
+                    const ang = st.bladeAng + (i * Math.PI * 2) / 3;
+                    for (let d = 6; d <= 44; d += 5) {
+                        const bx = Math.floor(160 + Math.cos(ang) * d);
+                        const by = Math.floor(72 + Math.sin(ang) * d);
+                        mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(bx - 4, by - 4, 8, 8);
+                        mgCtx.fillStyle = '#ffffff'; mgCtx.fillRect(bx - 2, by - 2, 4, 4);
+                    }
+                }
+                mgCtx.fillStyle = '#3b5dc9'; mgCtx.fillRect(155, 67, 10, 10);
+
+                // Timing Gauge Bar
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(16, 158, 288, 22);
+                mgCtx.fillStyle = '#566c86'; mgCtx.fillRect(20, 162, 280, 14);
+                mgCtx.fillStyle = '#38b764'; mgCtx.fillRect(20 + 110, 162, 100, 14);
+                mgCtx.fillStyle = '#a7f070'; mgCtx.fillRect(20 + 135, 162, 50, 14);
+                // Moving pointer
+                mgCtx.fillStyle = '#ffcd75'; mgCtx.fillRect(17 + st.cursor, 154, 6, 30);
+
+                // Power HUD
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(10, 10, 130, 16);
+                mgCtx.fillStyle = '#a7f070'; mgCtx.fillRect(12, 12, Math.floor(1.26 * st.power), 12);
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.font = '11px "DungGeunMo", monospace';
+                mgCtx.fillText(`발전량: ${st.power} kW`, 148, 22);
+
+                if (st.done) {
+                    mgCtx.fillStyle = 'rgba(26,28,44,0.78)'; mgCtx.fillRect(36, 74, 248, 52);
+                    mgCtx.fillStyle = '#a7f070'; mgCtx.font = '18px "DungGeunMo", monospace';
+                    mgCtx.textAlign = 'center';
+                    mgCtx.fillText('★ 100 kW 풍력 달성! ★', 160, 106);
+                    mgCtx.textAlign = 'left';
+                }
+
+                activeMG.rafId = requestAnimationFrame(loop);
+            }
+
+            activeMG = {
+                station,
+                rafId: requestAnimationFrame(loop),
+                cleanup: () => window.removeEventListener('keydown', onKD)
+            };
+        }
+
+        // --- MINI-GAME 3: HYDRO DAM VALVE CONTROL ---
+        function startHydroMG(station, ctrlEl) {
+            const st = {
+                level: 50, // 0..100, green zone 40..70
+                progress: 0,
+                holding: false,
+                turbineAng: 0,
+                waveTick: 0,
+                done: false
+            };
+
+            const btn = document.createElement('button');
+            btn.className = 'px-btn';
+            btn.style.cssText = 'background:#3b5dc9; color:#fff; padding:10px 26px; font-size:16px;';
+            btn.textContent = '💧 수문 열기 (꾹 누르기 / SPACE)';
+            ctrlEl.append(btn);
+
+            const down = (e) => { e.preventDefault(); st.holding = true; };
+            const up = (e) => { e.preventDefault(); st.holding = false; };
+            btn.addEventListener('touchstart', down, { passive: false }); btn.addEventListener('touchend', up);
+            btn.addEventListener('mousedown', down); btn.addEventListener('mouseup', up); btn.addEventListener('mouseleave', up);
+
+            const onKD = (e) => { if (e.key === ' ') { e.preventDefault(); st.holding = true; } };
+            const onKU = (e) => { if (e.key === ' ') st.holding = false; };
+            window.addEventListener('keydown', onKD);
+            window.addEventListener('keyup', onKU);
+
+            function loop() {
+                st.waveTick++;
+                if (!st.done) {
+                    // Water pressure fluctuates naturally; holding opens valve to raise flow
+                    const drift = Math.sin(st.waveTick * 0.04) * 0.45 - 0.55;
+                    st.level += st.holding ? 1.15 : drift;
+                    st.level = Math.max(5, Math.min(95, st.level));
+
+                    const inZone = st.level >= 38 && st.level <= 68;
+                    if (inZone) {
+                        st.progress = Math.min(100, st.progress + 0.42);
+                        st.turbineAng += 0.25;
+                        if (st.waveTick % 18 === 0) SFX.orb();
+                        if (st.progress >= 100) {
+                            st.done = true;
+                            onMiniGameClear(station);
+                        }
+                    } else {
+                        st.turbineAng += 0.05;
+                    }
+                }
+
+                // Render Dam Scene
+                mgCtx.fillStyle = '#333c57'; mgCtx.fillRect(0, 0, 320, 200);
+                // Reservoir left
+                mgCtx.fillStyle = '#3b5dc9'; mgCtx.fillRect(0, 60, 120, 140);
+                mgCtx.fillStyle = '#73eff7'; mgCtx.fillRect(0, 60, 120, 6);
+                // Concrete dam wall
+                mgCtx.fillStyle = '#94b0c2'; mgCtx.fillRect(110, 40, 34, 160);
+                // Waterfall pipe
+                const flowH = Math.floor(st.level * 0.45);
+                mgCtx.fillStyle = '#41a6f6'; mgCtx.fillRect(144, 125 - flowH / 2, 70, Math.max(6, flowH));
+                // Spinning pixel waterwheel
+                mgCtx.fillStyle = '#ffcd75';
+                for (let i = 0; i < 4; i++) {
+                    const a = st.turbineAng + i * (Math.PI / 2);
+                    mgCtx.fillRect(216 + Math.cos(a) * 18 - 4, 126 + Math.sin(a) * 18 - 4, 8, 8);
+                }
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(210, 120, 12, 12);
+
+                // Vertical Pressure Meter on right
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(272, 34, 28, 140);
+                mgCtx.fillStyle = '#566c86'; mgCtx.fillRect(276, 38, 20, 132);
+                // Safe green zone (38..68)
+                mgCtx.fillStyle = '#38b764'; mgCtx.fillRect(276, 38 + Math.floor(132 * 0.32), 20, Math.floor(132 * 0.30));
+                // Current pressure bar
+                const py = 38 + Math.floor(132 * (1 - st.level / 100));
+                mgCtx.fillStyle = '#ffcd75'; mgCtx.fillRect(270, py - 3, 32, 6);
+
+                // Progress HUD
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(10, 10, 140, 16);
+                mgCtx.fillStyle = '#73eff7'; mgCtx.fillRect(12, 12, Math.floor(1.36 * st.progress), 12);
+                mgCtx.fillStyle = '#ffffff'; mgCtx.font = '11px "DungGeunMo", monospace';
+                mgCtx.fillText(`수력 발전: ${Math.floor(st.progress)}%`, 158, 22);
+
+                if (st.done) {
+                    mgCtx.fillStyle = 'rgba(26,28,44,0.8)'; mgCtx.fillRect(36, 74, 248, 52);
+                    mgCtx.fillStyle = '#73eff7'; mgCtx.font = '18px "DungGeunMo", monospace';
+                    mgCtx.textAlign = 'center';
+                    mgCtx.fillText('★ 수력 발전 완료! ★', 160, 106);
+                    mgCtx.textAlign = 'left';
+                }
+
+                activeMG.rafId = requestAnimationFrame(loop);
+            }
+
+            activeMG = {
+                station,
+                rafId: requestAnimationFrame(loop),
+                cleanup: () => { window.removeEventListener('keydown', onKD); window.removeEventListener('keyup', onKU); }
+            };
+        }
+
+        // --- MINI-GAME 4: RECYCLING CONVEYOR SORTER ---
+        function startRecycleMG(station, ctrlEl) {
+            const TYPES = [
+                { id: 0, name: '캔', col: '#ef7d57', hi: '#ffcd75' },
+                { id: 1, name: '플라스틱', col: '#41a6f6', hi: '#73eff7' },
+                { id: 2, name: '종이', col: '#ffcd75', hi: '#ffffff' }
+            ];
+            const st = {
+                queue: Array.from({ length: 6 }, () => TYPES[Math.floor(Math.random() * 3)]),
+                sorted: 0,
+                goal: 10,
+                beltOff: 0,
+                feedback: '',
+                fbCol: '#a7f070',
+                fbTick: 0,
+                done: false
+            };
+
+            function choose(binId) {
+                if (st.done) return;
+                const cur = st.queue[0];
+                if (cur.id === binId) {
+                    st.sorted++;
+                    st.queue.shift();
+                    st.queue.push(TYPES[Math.floor(Math.random() * 3)]);
+                    st.feedback = 'GOOD! +95% 절약';
+                    st.fbCol = '#a7f070';
+                    st.fbTick = 22;
+                    SFX.orb();
+                    if (st.sorted >= st.goal) {
+                        st.done = true;
+                        onMiniGameClear(station);
+                    }
+                } else {
+                    st.feedback = '앗! 다른 통이에요!';
+                    st.fbCol = '#f7768e';
+                    st.fbTick = 22;
+                    SFX.hit();
+                }
+            }
+
+            TYPES.forEach((t, idx) => {
+                const b = document.createElement('button');
+                b.className = 'px-btn';
+                b.style.cssText = `background:${t.col}; color:#1a1c2c; padding:10px 16px; font-size:14px;`;
+                b.textContent = `[${idx + 1}] ${t.name}`;
+                b.addEventListener('click', () => choose(idx));
+                ctrlEl.append(b);
+            });
+
+            const onKD = (e) => {
+                if (e.key === '1') choose(0);
+                if (e.key === '2') choose(1);
+                if (e.key === '3') choose(2);
+            };
+            window.addEventListener('keydown', onKD);
+
+            function loop() {
+                st.beltOff = (st.beltOff + 1) % 16;
+                if (st.fbTick > 0) st.fbTick--;
+
+                mgCtx.fillStyle = '#257179'; mgCtx.fillRect(0, 0, 320, 200);
+                // Conveyor Belt
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(0, 108, 320, 28);
+                mgCtx.fillStyle = '#566c86'; mgCtx.fillRect(0, 112, 320, 20);
+                mgCtx.fillStyle = '#333c57';
+                for (let x = -16; x < 336; x += 16) {
+                    mgCtx.fillRect(x - st.beltOff, 114, 6, 16);
+                }
+
+                // Target highlight box on left
+                mgCtx.strokeStyle = '#ffcd75'; mgCtx.lineWidth = 3;
+                mgCtx.strokeRect(48, 62, 46, 46);
+
+                // Draw queued pixel items
+                st.queue.forEach((it, idx) => {
+                    const ix = 58 + idx * 54;
+                    const iy = 72;
+                    mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(ix - 2, iy - 2, 30, 32);
+                    mgCtx.fillStyle = it.col; mgCtx.fillRect(ix, iy, 26, 28);
+                    mgCtx.fillStyle = it.hi; mgCtx.fillRect(ix + 4, iy + 4, 8, 12);
+                    mgCtx.fillStyle = '#1a1c2c'; mgCtx.font = '10px "DungGeunMo", monospace';
+                    mgCtx.textAlign = 'center';
+                    mgCtx.fillText(it.name, ix + 13, iy - 6);
+                });
+                mgCtx.textAlign = 'left';
+
+                // Progress HUD
+                mgCtx.fillStyle = '#1a1c2c'; mgCtx.fillRect(10, 10, 140, 16);
+                mgCtx.fillStyle = '#a7f070'; mgCtx.fillRect(12, 12, Math.floor((st.sorted / st.goal) * 136), 12);
+                mgCtx.fillStyle = '#ffffff'; mgCtx.font = '11px "DungGeunMo", monospace';
+                mgCtx.fillText(`분류: ${st.sorted} / ${st.goal}`, 158, 22);
+
+                if (st.fbTick > 0) {
+                    mgCtx.fillStyle = st.fbCol; mgCtx.font = '14px "DungGeunMo", monospace';
+                    mgCtx.textAlign = 'center';
+                    mgCtx.fillText(st.feedback, 160, 166);
+                    mgCtx.textAlign = 'left';
+                }
+
+                if (st.done) {
+                    mgCtx.fillStyle = 'rgba(26,28,44,0.82)'; mgCtx.fillRect(36, 74, 248, 52);
+                    mgCtx.fillStyle = '#a7f070'; mgCtx.font = '18px "DungGeunMo", monospace';
+                    mgCtx.textAlign = 'center';
+                    mgCtx.fillText('★ 자원순환 완료! ★', 160, 106);
+                    mgCtx.textAlign = 'left';
+                }
+
+                activeMG.rafId = requestAnimationFrame(loop);
+            }
+
+            activeMG = {
+                station,
+                rafId: requestAnimationFrame(loop),
+                cleanup: () => window.removeEventListener('keydown', onKD)
+            };
+        }
+
+        // ============================================================
+        // 8. INIT LOBBY PICKER, INPUTS & MAIN LOOP
+        // ============================================================
+        function initLobbyAvatars() {
+            const grid = document.getElementById('avatar-grid');
+            grid.innerHTML = '';
+            Object.entries(CHAR_SPRITES).forEach(([key, sp], idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `avatar-btn ${idx === 0 ? 'selected' : ''}`;
+                const cv = document.createElement('canvas');
+                cv.width = 48; cv.height = 48;
+                cv.style.cssText = 'width:40px; height:40px;';
+                const c2 = cv.getContext('2d');
+                c2.imageSmoothingEnabled = false;
+                drawSpriteGrid(c2, sp.grid, sp.pal, 0, 0, 3);
+                const lbl = document.createElement('span');
+                lbl.textContent = sp.name;
+                btn.append(cv, lbl);
+                btn.onclick = () => {
+                    document.querySelectorAll('.avatar-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    player.spriteKey = key;
+                };
+                grid.append(btn);
+            });
+        }
+
+        document.getElementById('btn-code-555').onclick = () => {
+            document.getElementById('input-code').value = '555';
+        };
+
+        document.getElementById('btn-start').onclick = () => {
+            const code = document.getElementById('input-code').value.replace(/\D/g, '').trim();
+            const nick = document.getElementById('input-nick').value.trim() || '픽셀탐험가';
+            const err = document.getElementById('lobby-err');
+            if (!code) { err.textContent = '서버 코드를 입력해주세요! (공개 서버 = 555)'; return; }
+            err.textContent = '';
+
+            ensureAudio();
+            roomCode = code;
+            player.name = nick;
+            player.x = 140; player.y = 436; player.vx = 0; player.vy = 0;
+            localStorage.setItem('eco16_nick', nick);
+
+            document.getElementById('hud-room').textContent = code === '555' ? '공개 555' : `방 ${code}`;
+            spawnOrbs();
+            connectNet(code);
+
+            gameStarted = true;
+            document.getElementById('screen-lobby').classList.add('hidden');
+            document.getElementById('hud-top').classList.remove('hidden');
+            document.getElementById('hud-bottom').classList.remove('hidden');
+
+            updateHUD();
+            startBGM();
+            showToast(code === '555' ? '★ 공개 서버 [555] 입장! 4개 미니게임에 도전하세요!' : `★ 서버 [${code}] 입장!`);
+            doGreet('안녕! 반가워! 👋');
+        };
+
+        document.getElementById('btn-exit').onclick = () => {
+            gameStarted = false;
+            closeMiniGame();
+            stopBGM();
+            disconnectNet();
+            document.getElementById('screen-lobby').classList.remove('hidden');
+            document.getElementById('hud-top').classList.add('hidden');
+            document.getElementById('hud-bottom').classList.add('hidden');
+        };
+
+        document.getElementById('btn-bgm').onclick = () => {
+            bgmEnabled = !bgmEnabled;
+            document.getElementById('btn-bgm').textContent = bgmEnabled ? 'BGM:ON' : 'BGM:OFF';
+            if (bgmEnabled) startBGM(); else stopBGM();
+        };
+
+        document.getElementById('btn-mg-close').onclick = closeMiniGame;
+        document.getElementById('btn-act').onclick = () => { if (nearStation) openMiniGame(nearStation); };
+
+        document.querySelectorAll('.greet-btn').forEach(b => {
+            b.onclick = () => doGreet(b.dataset.msg);
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (!gameStarted) return;
+            if (activeMG) {
+                if (e.key === 'Escape') closeMiniGame();
+                return;
+            }
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+            if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                e.preventDefault();
+                doJump();
+            }
+            if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter') && nearStation) {
+                openMiniGame(nearStation);
+            }
+            if (e.key === '1') doGreet('안녕! 반가워! 👋');
+            if (e.key === '2') doGreet('같이 점프하자! 🦘');
+            if (e.key === '3') doGreet('미니게임 고고! 🎮');
+            if (e.key === '4') doGreet('청정에너지 최고! ⚡');
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+        });
+
+        function bindTouchHold(id, prop) {
+            const el = document.getElementById(id);
+            const s = (e) => { e.preventDefault(); keys[prop] = true; el.classList.add('pressed'); };
+            const u = (e) => { e.preventDefault(); keys[prop] = false; el.classList.remove('pressed'); };
+            el.addEventListener('touchstart', s, { passive: false });
+            el.addEventListener('touchend', u, { passive: false });
+            el.addEventListener('touchcancel', u, { passive: false });
+            el.addEventListener('mousedown', s);
+            el.addEventListener('mouseup', u);
+            el.addEventListener('mouseleave', u);
+        }
+        bindTouchHold('btn-left', 'left');
+        bindTouchHold('btn-right', 'right');
+
+        const jBtn = document.getElementById('btn-jump');
+        jBtn.addEventListener('touchstart', (e) => { e.preventDefault(); doJump(); }, { passive: false });
+        jBtn.addEventListener('mousedown', (e) => { e.preventDefault(); doJump(); });
+
+        const savedNick = localStorage.getItem('eco16_nick');
+        if (savedNick) document.getElementById('input-nick').value = savedNick;
+
+        initLobbyAvatars();
+
+        function mainLoop() {
+            updateWorld();
+            renderWorld();
+            requestAnimationFrame(mainLoop);
+        }
+        mainLoop();
+    </script>
+</body>
+</html>
+'''
+
+with open("eco-pixel-world-555.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print("Generated eco-pixel-world-555.html successfully, size:", len(html_content))
